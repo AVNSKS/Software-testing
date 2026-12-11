@@ -1,0 +1,51 @@
+name: Automation Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  playwright-todo-tests:
+    name: Playwright Todo tests (Java)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Install Playwright Chromium and system dependencies
+        run: >-
+          mvn --batch-mode
+          org.codehaus.mojo:exec-maven-plugin:3.5.0:java
+          -Dexec.mainClass=com.microsoft.playwright.CLI
+          -Dexec.args="install --with-deps chromium"
+
+      - name: Run existing Maven TestNG suite
+        shell: bash
+        run: |
+          mkdir -p reports
+          set -o pipefail
+          mvn --batch-mode test 2>&1 | tee reports/execution.log
+
+      - name: Upload reports, screenshots, and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: automation-test-evidence
+          path: |
+            reports/
+            target/surefire-reports/
+          if-no-files-found: warn
+          retention-days: 14
